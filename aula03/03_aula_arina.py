@@ -1,0 +1,54 @@
+#%%
+import pandas as pd
+import plotly.express as px
+from statsforecast.models import AutoARIMA
+
+df = pd.read_csv('../data/coffes_sales.csv')
+df ['data'] = pd.to_datetime (df ['data'])
+df = df.sort_values('data')
+print (df.head())
+
+dias = 7
+treino = df.iloc[:-dias]
+teste = df.iloc[-dias:].copy()
+print("Dias no Treino:", len(treino))
+print("Dias no Teste:", len(teste))
+
+modelo = AutoARIMA(season_length=7)
+modelo.fit(treino["vendas"].to_numpy(dtype=float))
+
+previsao = modelo.predict(h=dias)
+teste["previsao"] = previsao["mean"]
+print(teste.round(1))
+
+fig = px.line(
+    teste,
+    x="data",
+    y=["vendas", "previsao"],   # sem til, igual ao nome da coluna
+    markers=True,
+    title="Últimos 7 dias: vendas reais e a previsão",
+    labels={
+        "data": "Data",
+        "value": "Unidades vendidas",
+        "variable": "Série",
+    },
+)
+fig.show()
+
+futuro = pd.DataFrame({
+    "data": pd.date_range(df["data"].max() + pd.Timedelta(days=1), periods=7),
+    "previsao": modelo.predict(h=7)["mean"],
+})
+
+fig_final = px.line(
+    df, x="data", y="vendas",
+    title="Vendas da cafeteria e previsão dos próximos 7 dias",
+    labels={"data": "Data", "vendas": "Unidades vendidas"},
+)
+fig_final.update_traces(name="Vendas reais", showlegend=True, line_color="royalblue")
+fig_final.add_scatter(
+    x=futuro["data"], y=futuro["previsao"],
+    mode="lines+markers", name="Previsão Auto ARIMA",
+    line=dict(color="darkorange"),
+)
+# %%
